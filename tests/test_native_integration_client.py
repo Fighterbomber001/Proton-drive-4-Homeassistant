@@ -12,8 +12,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from aiohttp import ClientSession, ClientTimeout, web
+from aiohttp import ClientTimeout, web
 from aiohttp.test_utils import TestServer
+
+from tests.http_test_support import local_session
 
 # Import only the transport file: the package's entry hooks require Home Assistant.
 _CLIENT_PATH = Path(__file__).resolve().parents[1] / "custom_components/proton_drive_backup/client.py"
@@ -76,7 +78,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
         async def open_stream():
             return chunks()
         async with server(web.put(BACKUP_PATH, upload)) as url:
-            async with ClientSession() as session:
+            async with local_session() as session:
                 api = client.BackendClient(session, url, TOKEN)
                 for budget, succeeds in ((0.02, False), (0.5, True)):
                     with patch.dict(client.BackendClient._request_json.__kwdefaults__,
@@ -130,7 +132,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
             )
             await bridge.async_start()
             try:
-                async with ClientSession() as session:
+                async with local_session() as session:
                     api = client.BackendClient(session, f"http://127.0.0.1:{bridge.port}", TOKEN)
                     self.assertEqual((await api.status()).installation_id, STATUS["installation_id"])
                     self.assertEqual(await api.list_backups(), [])
@@ -154,7 +156,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
         async def health(request):
             return web.json_response(status)
 
-        async with server(web.get("/v1/status", health)) as url, ClientSession() as session:
+        async with server(web.get("/v1/status", health)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             health_data = await api.status()
             self.assertEqual(health_data.installation_id, STATUS["installation_id"])
@@ -179,7 +181,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
             return web.json_response(STATUS)
 
         async with server(web.get("/v1/status", redirect), web.get("/received", destination)) as url:
-            async with ClientSession() as session:
+            async with local_session() as session:
                 api = client.BackendClient(session, url, TOKEN)
                 with self.assertRaises(client.BackendProtocolError) as caught:
                     await api.status()
@@ -188,7 +190,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(redirected)
 
     async def test_rejects_unsafe_configuration_before_network_access(self):
-        async with ClientSession() as session:
+        async with local_session() as session:
             for url in (
                 "ftp://localhost:8100", "http://abc:def@localhost:8100",
                 "http://@localhost:8100", "http://localhost:8100?", "http://localhost:8100/#",
@@ -211,7 +213,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
             return web.json_response(metadata)
 
         async with server(web.get("/v1/backups", inventory), web.get(f"{BACKUP_PATH}/metadata", details)) as url:
-            async with ClientSession() as session:
+            async with local_session() as session:
                 api = client.BackendClient(session, url, TOKEN)
                 self.assertEqual(await api.list_backups(), [BACKUP])
                 self.assertEqual(await api.get_backup(BACKUP["backup_id"]), BACKUP)
@@ -230,7 +232,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
         async def details(request):
             return web.json_response(metadata)
 
-        async with server(web.get(f"{BACKUP_PATH}/metadata", details)) as url, ClientSession() as session:
+        async with server(web.get(f"{BACKUP_PATH}/metadata", details)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             self.assertEqual(await api.get_backup(BACKUP["backup_id"]), metadata)
             metadata["name"] *= 2
@@ -245,7 +247,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
             return web.json_response({"error": code, "details": "private debug message"}, status=status)
 
         async with server(web.get(f"{BACKUP_PATH}/metadata", failure), web.delete(BACKUP_PATH, failure)) as url:
-            async with ClientSession() as session:
+            async with local_session() as session:
                 api = client.BackendClient(session, url, TOKEN)
                 with self.assertRaises(client.BackupMissing):
                     await api.get_backup(BACKUP["backup_id"])
@@ -290,7 +292,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
         async def open_stream():
             return chunks()
 
-        async with server(web.put(BACKUP_PATH, upload)) as url, ClientSession() as session:
+        async with server(web.put(BACKUP_PATH, upload)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             progress = []
             sending = asyncio.create_task(api.upload_backup(BACKUP, open_stream, progress.append))
@@ -312,7 +314,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
                 return web.json_response({"error": "storage_failed"}, status=502)
             return web.json_response(BACKUP)
 
-        async with server(web.put(BACKUP_PATH, upload)) as url, ClientSession() as session:
+        async with server(web.put(BACKUP_PATH, upload)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             for data in (b"small", b"excessive"):
                 with self.subTest(data=data):
@@ -336,7 +338,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
         async def open_stream():
             return chunks()
 
-        async with server(web.put(BACKUP_PATH, upload)) as url, ClientSession() as session:
+        async with server(web.put(BACKUP_PATH, upload)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             with self.assertRaises(client.BackendProtocolError):
                 await api.upload_backup(BACKUP, open_stream, lambda amount: None)
@@ -364,7 +366,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
         async def open_stream():
             return chunks()
 
-        async with server(web.put(BACKUP_PATH, upload)) as url, ClientSession() as session:
+        async with server(web.put(BACKUP_PATH, upload)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             sending = asyncio.create_task(api.upload_backup(BACKUP, open_stream, lambda sent: None))
             try:
@@ -393,7 +395,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
         async def open_stream():
             return chunks()
 
-        async with server(web.put(BACKUP_PATH, upload)) as url, ClientSession() as session:
+        async with server(web.put(BACKUP_PATH, upload)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             with self.assertRaises(client.BackendProtocolError):
                 await asyncio.wait_for(api.upload_backup(BACKUP, open_stream, lambda sent: None), timeout=5)
@@ -413,7 +415,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
                 response.force_close()
             return response
 
-        async with server(web.get(f"{BACKUP_PATH}/download", download)) as url, ClientSession() as session:
+        async with server(web.get(f"{BACKUP_PATH}/download", download)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             stream = await api.download_backup(BACKUP["backup_id"])
             self.assertEqual(b"".join([chunk async for chunk in stream]), b"abcdefgh")
@@ -440,7 +442,7 @@ class NativeIntegrationClientTest(unittest.IsolatedAsyncioTestCase):
                 released.set()
             return response
 
-        async with server(web.get(f"{BACKUP_PATH}/download", download)) as url, ClientSession() as session:
+        async with server(web.get(f"{BACKUP_PATH}/download", download)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             stream = await api.download_backup(BACKUP["backup_id"])
             await asyncio.wait_for(first_byte_sent.wait(), timeout=5)
