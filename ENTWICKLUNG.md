@@ -15,7 +15,15 @@ python -m pip install aiohttp
 python -B -m unittest discover -s tests -t . -v
 ```
 
-Ohne Home Assistant werden die HA-Tests ausdrücklich als übersprungen gemeldet. Das ist nur ein Transportlauf und kein Nachweis für die Kompatibilität mit Home Assistant. Ist HA installiert, laufen die Tests mit dieser Version; ein Vergleich auf eine einzelne Patchversion schaltet sie nicht ab. Fehlende oder inkompatible HA-Abhängigkeiten führen im verpflichtenden HA-Modus zu einem Fehler.
+### Welche Core-Version zählt?
+
+- **Ohne Home Assistant** laufen nur die Transporttests. Die Ausgabe kennzeichnet die übersprungenen HA-Tests. Mit `PROTON_BACKUP_REQUIRE_HA=1` bricht der Lauf bei fehlendem Core ab.
+- **Lokal** laufen die HA-Tests bewusst mit der installierten Core-Version. So fällt nach einem Update auf, wenn Home Assistant etwa die Einrichtung oder die Backup-Schnittstelle ändert. Ein erfolgreicher Lauf mit einer anderen Version ist ein zusätzlicher Hinweis und erweitert die zugesicherte Unterstützung nicht.
+- **Vor der Veröffentlichung** müssen beide festgelegten Versionen in [GitHub Actions](.github/workflows/tests.yml) bestehen. Wenn nur eine weitere lokale Version scheitert, notiere die Core-Version und den betroffenen Test. Wiederhole ihn mit beiden Vergleichsversionen in getrennten Umgebungen und prüfe die Schnittstellenänderung, bevor du die Erwartungen anpasst.
+
+Die tatsächlich verwendete Version zeigt `python -c "from homeassistant.const import __version__; print(__version__)"`. Die Versionsprüfung beeinflusst ausschließlich die Tests.
+
+### Vollständiger Testlauf
 
 Für die vollständigen HA-Adapter- und Konfigurationsablauftests ein eigenes Python-3.14-Testumfeld mit Home Assistant Core verwenden. Die lokale CI-Datei `.github/workflows/tests.yml` prüft die beiden festgelegten Core-Versionen `2026.11.2` und `2026.12.4`. Beide Matrixläufe sind verpflichtend und verwenden denselben vollständigen Testbefehl. Die Core-Version ist festgelegt; die nicht von Core festgelegten transitiven Abhängigkeiten sind kein vollständiger Paket-Lock.
 
@@ -37,6 +45,8 @@ $env:PROTON_BACKUP_REQUIRE_HA = '1'
 Für den neueren Vergleich eine getrennte Umgebung anlegen und `homeassistant==2026.12.4` installieren. `PROTON_BACKUP_REQUIRE_HA=1` verhindert, dass ein fehlendes HA-Paket als erfolgreicher Lauf mit ausschließlich übersprungenen HA-Tests erscheint. Ein eigener Regressionstest prüft dieses Verhalten auch auf Rechnern, auf denen HA installiert ist.
 
 `test_config_flow_ha.py` startet den echten HA-Konfigurationsmanager über `flow.async_init` und `flow.async_configure`. Geprüft werden Erstkopplung, doppelte Installations-ID, ungültige Adresse bzw. Schlüssel, abgemeldete oder fehlerhaft antwortende App, erneute Authentifizierung und Änderung der App-Verbindung. Bei einer anderen Installations-ID bleiben bestehende Eintrags-ID, Ziel und Zugangsdaten erhalten; nach einer korrekten Änderung wird derselbe Eintrag aktualisiert und sein Neuladen angefordert. Fehler erlauben einen erneuten Versuch.
+
+Jeder Fehlerfall schließt sein offenes Kopplungsformular auch bei einer fehlgeschlagenen Testprüfung. Ein Regressionstest löst gezielt eine falsche Erwartung aus und prüft anschließend, ob der Konfigurationsmanager noch einen offenen Vorgang für diese Integration meldet.
 
 Dabei bleiben HA-Klassen, Formulare, Eintragsverwaltung und der ausgelieferte HTTP-Client echt. Nur das anschließende Einrichten bzw. Neuladen des Laufzeitagenten wird in den Ablauftests abgefangen; eigene Adaptertests prüfen dessen Einrichtung, Abmeldung und Backup-Operationen. Die HA-HTTP-Sitzungsfabrik wird für die Tests durch eine echte lokale `aiohttp`-Sitzung ersetzt. Dadurch müssen keine Netzwerk- oder Zeroconf-Dienste im Heimnetz gestartet werden. Alle HTTP-Gegenstellen laufen auf Loopback. Die Tests ersetzen HA nicht durch selbst geschriebene HA-Nachbildungen.
 

@@ -138,11 +138,25 @@ class HomeAssistantConfigFlowTest(unittest.IsolatedAsyncioTestCase):
 
                 async with server(web.get("/v1/status", health)) as url:
                     result = await self.submit(await self.start(), configured_url or url, token)
-                self.assertEqual(result["type"], "form")
-                self.assertEqual(result["step_id"], "user")
-                self.assertEqual(result["errors"], errors)
-                self.assertEqual(self.hass.config_entries.async_entries(DOMAIN), [])
+                self.assert_pairing_error(result, errors)
+
+    def assert_pairing_error(self, result, errors):
+        try:
+            self.assertEqual(result["type"], "form")
+            self.assertEqual(result["step_id"], "user")
+            self.assertEqual(result["errors"], errors)
+            self.assertEqual(self.hass.config_entries.async_entries(DOMAIN), [])
+        finally:
+            if result.get("type") == "form":
                 self.hass.config_entries.flow.async_abort(result["flow_id"])
+
+    async def test_failed_pairing_assertion_closes_the_flow(self):
+        result = await self.submit(await self.start(), "ftp://localhost:8100", TOKEN)
+        self.assertEqual(result["errors"], {"backend_url": "invalid_url"})
+        # Deliberately fail the same check used by the pairing subtests.
+        with self.assertRaises(AssertionError):
+            self.assert_pairing_error(result, {})
+        self.assertEqual(self.hass.config_entries.flow.async_progress_by_handler(DOMAIN), [])
 
     async def test_reauth_updates_the_same_entry_and_schedules_reload(self):
         await self.assert_successful_update("reauth", "reauth_confirm", "reauth_successful")
