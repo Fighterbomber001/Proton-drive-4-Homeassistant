@@ -1,3 +1,10 @@
+# 1.0.2
+
+- Im Backup-Menü und unter Geräte & Dienste ersetzt der pink-lila Ordner von [Proton Drive](https://proton.me/drive) den Downloadpfeil. Das Symbol liegt auch für hochauflösende Bildschirme vor.
+- Bestehende Kopplungen und Sicherungsziele bleiben unverändert.
+- Der Kopplungstest räumt offene Formulare auch bei einer fehlgeschlagenen Prüfung auf. Ein neuer Test deckt diesen Fehlerfall ab.
+- Die [Entwicklungsanleitung](ENTWICKLUNG.md) erklärt, wie lokale Tests mit anderen Core-Versionen und die beiden festen Vergleichsläufe zusammenpassen.
+
 # 1.0.1
 
 - Echte Home-Assistant-Konfigurationsabläufe für Koppeln, Duplikaterkennung,

@@ -4,7 +4,11 @@ Sichere dein Home Assistant nach **Proton Drive**, ohne für jede Sicherung die 
 
 [Einrichtung im Handbuch](HANDBUCH.md#installation-und-kopplung) · [App für Home Assistant OS](https://github.com/Fighterbomber001/Proton-drive-4-Homeassistant-App) · [Wiederherstellung](HANDBUCH.md#download-und-wiederherstellung-erproben)
 
-## Neu in Version 1.0.1
+## Neu in Version 1.0.2
+
+Unter **Einstellungen → System → Backups** erkennst du den Speicherort **Proton Drive** am pink-lila Ordner von [Proton Drive](https://proton.me/drive). Die [Begleit-App ab 1.0.2](https://github.com/Fighterbomber001/Proton-drive-4-Homeassistant-App) zeigt das gleiche Symbol im App-Store. Deine bisherigen Sicherungsziele bleiben erhalten.
+
+## Änderungen in Version 1.0.1
 
 Die [Begleit-App 1.0.1](https://github.com/Fighterbomber001/Proton-drive-4-Homeassistant-App) hält intakte Sicherungen sichtbar, wenn ein anderes Archiv fehlt. Die Integration prüft in ihren Tests jetzt auch die Einrichtung, die erneute Anmeldung und den Wechsel der App-Adresse.
 
