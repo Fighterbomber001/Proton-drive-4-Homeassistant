@@ -8,6 +8,38 @@ Die Integration registriert den Sicherungsort im Backup-Menü von Home Assistant
 
 ## Lokal testen
 
-Aus dem Repository-Stamm: `python -B -m unittest discover -s tests -t .` (Python 3.12+ und `aiohttp`). Der Transport wird mit einer lokalen HTTP-Gegenstelle getestet. Ist zusätzlich das Begleit-Repository vorhanden, dessen `proton_drive_backup/rootfs/app` ins `PYTHONPATH` aufnehmen: Dann läuft auch der Test zwischen dem echten Client und der echten HTTP-Schnittstelle der App, ohne Proton-Konto. Zwei weitere Adaptertests benötigen die von ihnen ausdrücklich unterstützte Home-Assistant-Core-Version; ohne diese werden sie übersprungen.
+Der reine Transportlauf benötigt Python 3.12+ und `aiohttp`:
+
+```sh
+python -m pip install aiohttp
+python -B -m unittest discover -s tests -t . -v
+```
+
+Ohne Home Assistant werden die HA-Tests ausdrücklich als übersprungen gemeldet. Das ist nur ein Transportlauf und kein Nachweis für die Kompatibilität mit Home Assistant. Ist HA installiert, laufen die Tests mit dieser Version; ein Vergleich auf eine einzelne Patchversion schaltet sie nicht ab. Fehlende oder inkompatible HA-Abhängigkeiten führen im verpflichtenden HA-Modus zu einem Fehler.
+
+Für die vollständigen HA-Adapter- und Konfigurationsablauftests ein eigenes Python-3.14-Testumfeld mit Home Assistant Core verwenden. Die lokale CI-Datei `.github/workflows/tests.yml` prüft die beiden festgelegten Core-Versionen `2026.11.2` und `2026.12.4`. Beide Matrixläufe sind verpflichtend und verwenden denselben vollständigen Testbefehl. Die Core-Version ist festgelegt; die nicht von Core festgelegten transitiven Abhängigkeiten sind kein vollständiger Paket-Lock.
+
+```sh
+python -m venv .venv-ha
+. .venv-ha/bin/activate
+python -m pip install 'homeassistant==2026.11.2'
+PROTON_BACKUP_REQUIRE_HA=1 python -B -m unittest discover -s tests -t . -v
+```
+
+Unter PowerShell nach dem Erstellen der Umgebung:
+
+```powershell
+.\.venv-ha\Scripts\python.exe -m pip install 'homeassistant==2026.11.2'
+$env:PROTON_BACKUP_REQUIRE_HA = '1'
+.\.venv-ha\Scripts\python.exe -B -m unittest discover -s tests -t . -v
+```
+
+Für den neueren Vergleich eine getrennte Umgebung anlegen und `homeassistant==2026.12.4` installieren. `PROTON_BACKUP_REQUIRE_HA=1` verhindert, dass ein fehlendes HA-Paket als erfolgreicher Lauf mit ausschließlich übersprungenen HA-Tests erscheint. Ein eigener Regressionstest prüft dieses Verhalten auch auf Rechnern, auf denen HA installiert ist.
+
+`test_config_flow_ha.py` startet den echten HA-Konfigurationsmanager über `flow.async_init` und `flow.async_configure`. Geprüft werden Erstkopplung, doppelte Installations-ID, ungültige Adresse bzw. Schlüssel, abgemeldete oder fehlerhaft antwortende App, erneute Authentifizierung und Änderung der App-Verbindung. Bei einer anderen Installations-ID bleiben bestehende Eintrags-ID, Ziel und Zugangsdaten erhalten; nach einer korrekten Änderung wird derselbe Eintrag aktualisiert und sein Neuladen angefordert. Fehler erlauben einen erneuten Versuch.
+
+Dabei bleiben HA-Klassen, Formulare, Eintragsverwaltung und der ausgelieferte HTTP-Client echt. Nur das anschließende Einrichten bzw. Neuladen des Laufzeitagenten wird in den Ablauftests abgefangen; eigene Adaptertests prüfen dessen Einrichtung, Abmeldung und Backup-Operationen. Die HA-HTTP-Sitzungsfabrik wird für die Tests durch eine echte lokale `aiohttp`-Sitzung ersetzt. Dadurch müssen keine Netzwerk- oder Zeroconf-Dienste im Heimnetz gestartet werden. Alle HTTP-Gegenstellen laufen auf Loopback. Die Tests ersetzen HA nicht durch selbst geschriebene HA-Nachbildungen.
+
+Ist zusätzlich das Begleit-Repository vorhanden, dessen `proton_drive_backup/rootfs/app` ins `PYTHONPATH` aufnehmen: Dann laufen auch die zwei repositoryübergreifenden Tests mit dem echten Client und der echten HTTP-Schnittstelle der App, ohne Proton-Konto. Ohne diese App-Quellen werden nur diese zwei Tests separat übersprungen; `PROTON_BACKUP_REQUIRE_HA` macht die App-Abhängigkeit nicht verpflichtend.
 
 Diese Tests führen keine Sicherung oder Wiederherstellung auf einem produktiven System aus.

@@ -1,0 +1,33 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  home-assistant:
+    name: Home Assistant ${{ matrix.homeassistant }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep the original target and a newer comparison release reproducible.
+        homeassistant: ["2026.11.2", "2026.12.4"]
+    env:
+      # Missing HA is a failure, never an all-skipped green adapter job.
+      PROTON_BACKUP_REQUIRE_HA: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install pinned Home Assistant Core
+        run: python -m pip install "homeassistant==${{ matrix.homeassistant }}"
+      - name: Report test dependency version
+        run: python -c "from homeassistant.const import __version__; print('Home Assistant Core', __version__)"
+      - name: Run transport, adapter and configuration-flow tests
+        run: python -B -m unittest discover -s tests -t . -v

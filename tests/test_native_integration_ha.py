@@ -1,27 +1,34 @@
-"""Optional adapter tests that use real Home Assistant Core 2026.11.2 classes."""
+"""Adapter tests against the installed real Home Assistant Core classes."""
 
-from importlib.util import find_spec
 from tempfile import TemporaryDirectory
 from types import MappingProxyType
 import unittest
+from unittest.mock import patch
 
 from aiohttp import web
 
+from tests.ha_test_support import HOME_ASSISTANT_AVAILABLE, HOME_ASSISTANT_SKIP_REASON
+from tests.http_test_support import local_session
 from tests.test_native_integration_client import BACKUP, BACKUP_PATH, STATUS, TOKEN, server
 
 
-@unittest.skipUnless(find_spec("homeassistant"), "Home Assistant Core 2026.11.2 is not installed")
+@unittest.skipUnless(HOME_ASSISTANT_AVAILABLE, HOME_ASSISTANT_SKIP_REASON)
 class HomeAssistantNativeAgentTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        from homeassistant.const import __version__
         from homeassistant.core import HomeAssistant
 
-        if __version__ != "2026.11.2":
-            self.skipTest("This test targets Home Assistant Core 2026.11.2")
         config = TemporaryDirectory()
         self.addCleanup(config.cleanup)
         self.hass = HomeAssistant(config.name)
         self.addAsyncCleanup(self.hass.async_stop, force=True)
+        # Keep HTTP real and local without initializing HA network discovery.
+        session = local_session()
+        self.addAsyncCleanup(session.close)
+        session_factory = patch(
+            "custom_components.proton_drive_backup.async_get_clientsession", return_value=session,
+        )
+        session_factory.start()
+        self.addCleanup(session_factory.stop)
 
     def entry(self, url):
         from homeassistant.config_entries import SOURCE_USER, ConfigEntry

@@ -3,8 +3,9 @@
 import asyncio
 import unittest
 
-from aiohttp import ClientSession, web
+from aiohttp import web
 
+from tests.http_test_support import local_session
 from tests.test_native_integration_client import BACKUP, BACKUP_PATH, TOKEN, client, server
 
 
@@ -39,7 +40,7 @@ class NativeIntegrationUploadCleanupTest(unittest.IsolatedAsyncioTestCase):
         async def open_stream():
             return BackupSource()
 
-        async with server(web.put(BACKUP_PATH, reject)) as url, ClientSession() as session:
+        async with server(web.put(BACKUP_PATH, reject)) as url, local_session() as session:
             api = client.BackendClient(session, url, TOKEN)
             with self.assertRaises(client.BackendInvalidAuth):
                 await asyncio.wait_for(api.upload_backup(BACKUP, open_stream, lambda _: None), timeout=5)
