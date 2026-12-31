@@ -1,0 +1,58 @@
+name: Publish 1.0.2
+on:
+  push:
+    branches: ['publish/v1.0.2']
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.repository == 'Fighterbomber001/Proton-drive-4-Homeassistant' && github.event.created == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      PROJECT: 'Fighterbomber001/Proton-drive-4-Homeassistant'
+      TARGET: '3885933285822ea71c8f6a184af974e32472d13b'
+      TREE: '834d7fd9358308aa4a10849963971330b06b0027'
+      PACKAGE: 'Proton-Drive-Backup-Integration-1.0.2.zip'
+    steps:
+      - name: Verify the tested main commit and archive its exact source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init --quiet source
+          git -C source fetch --quiet --no-tags --depth=1 "https://github.com/$PROJECT.git" refs/heads/main
+          test "$(git -C source rev-parse FETCH_HEAD)" = "$TARGET"
+          test "$(git -C source rev-parse 'FETCH_HEAD^{tree}')" = "$TREE"
+          git -C source archive --format=zip --prefix="Proton-Drive-Backup-Integration-1.0.2/" "$TARGET" > "$PACKAGE"
+          unzip -tq "$PACKAGE"
+          sha256sum "$PACKAGE" | tee "$PACKAGE.sha256"
+          cat > notes.md <<'END_OF_NOTES'
+          Der pink-lila Ordner von [Proton Drive](https://proton.me/drive) kennzeichnet den Sicherungsort im Backup-Menü und unter Geräte & Dienste. Die [Begleit-App](https://github.com/Fighterbomber001/Proton-drive-4-Homeassistant-App) liefert das Symbol für die App-Verwaltung. Eine erneute Kopplung ist für dieses Update nicht erforderlich.
+
+          ### Rückmeldungen zur Einrichtung
+
+          - Ein fehlgeschlagener Kopplungstest hinterließ ein offenes Testformular. Die Bereinigung läuft jetzt auch dann, wenn eine Prüfung fehlschlägt. Ein neuer Test stellt diesen Fall gezielt nach und fragt den Konfigurationsmanager nach offenen Vorgängen.
+          - Lokale Tests laufen bewusst mit der installierten Home-Assistant-Version. So bleiben Änderungen nach einem Update sichtbar. Für den Versionsvergleich werden weiterhin zwei feste Core-Versionen geprüft. Die [Entwicklungsanleitung](https://github.com/Fighterbomber001/Proton-drive-4-Homeassistant/blob/v1.0.2/ENTWICKLUNG.md) erklärt, wie abweichende Ergebnisse einzuordnen sind.
+
+          ### Was geprüft wurde
+
+          - Die [GitHub-Tests mit Core 2026.11.2 und 2026.12.4](https://github.com/Fighterbomber001/Proton-drive-4-Homeassistant/actions/runs/52976617506) bestanden in beiden Umgebungen. Je Lauf bestanden 28 Tests. Zwei weitere benötigen die App-Quellen und wurden dort übersprungen. Mit den App-Quellen bestanden lokal alle 30 Tests unter Core 2026.12.4.
+          - Home Assistant lieferte das Ordnersymbol im lokalen Test für den hellen und dunklen Modus in beiden Auflösungen aus.
+          - [Graphify zur Änderung in 1.0.2](https://github.com/Fighterbomber001/Proton-drive-4-Homeassistant/pull/3#pullrequestreview-6574763208) prüfte beide geänderten Python-Dateien ohne Befund.
+
+          Die Backup-Funktionen und die [Einrichtung](https://github.com/Fighterbomber001/Proton-drive-4-Homeassistant/blob/v1.0.2/HANDBUCH.md#installation-und-kopplung) bleiben unverändert. Die Tests liefen mit Beispieldaten. Ein echter Proton-Transfer und eine vollständige Systemwiederherstellung wurden für diese Version nicht erprobt. Das ZIP enthält den vollständigen Quellstand der Integration. Die zugehörige SHA-256-Prüfsumme steht in der Datei mit der Endung `.sha256`.
+          END_OF_NOTES
+      - name: Publish the verified source package and notes for v1.0.2
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$PROJECT/commits/main" --jq .sha)" = "$TARGET"
+          tag="$(git -C source ls-remote --tags "https://github.com/$PROJECT.git" refs/tags/v1.0.2)"
+          test -z "$tag"
+          sha256sum --check "$PACKAGE.sha256"
+          gh release create v1.0.2 "$PACKAGE" "$PACKAGE.sha256" --repo "$PROJECT" --target "$TARGET" --title 'Proton Drive Backup 1.0.2 – Integration für Home Assistant' --notes-file notes.md
